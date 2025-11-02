@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mrak Family Pictionary</title>
+  <style>
+    :root{
+      --bg:#0f172a;       /* slate-900 */
+      --panel:#111827;    /* gray-900 */
+      --muted:#94a3b8;    /* slate-400 */
+      --text:#e5e7eb;     /* gray-200 */
+      --accent:#22d3ee;   /* cyan-400 */
+      --accent-2:#a78bfa; /* violet-400 */
+      --accent-3:#34d399; /* emerald-400 */
+      --danger:#fb7185;   /* rose-400 */
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;
+      background: radial-gradient(1200px 800px at 10% 10%, #0b1225 0%, var(--bg) 60%),
+                  radial-gradient(800px 800px at 90% 20%, #121635 0%, #0b1022 40%, var(--bg) 70%);
+      color:var(--text); min-height:100svh; display:grid; place-items:center; padding:24px;
+    }
+    .card{
+      width:min(1100px, 100%); background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border:1px solid rgba(255,255,255,0.08); border-radius:24px; padding:22px; box-shadow:0 20px 60px rgba(0,0,0,.35);
+      backdrop-filter: blur(8px);
+    }
+    header{ display:flex; align-items:center; gap:12px; justify-content:space-between; flex-wrap:wrap; margin-bottom:8px; }
+    h1{font-size:clamp(22px, 3vw, 34px); margin:0; letter-spacing:.3px}
+    .tag{font-size:12px; letter-spacing:.35em; color:var(--muted); text-transform:uppercase}
+
+    .grid{
+      display:grid; gap:16px; margin-top:12px;
+      grid-template-columns: 1fr; 
+    }
+    @media (min-width:980px){ 
+      .grid{ grid-template-columns: 1.2fr 1fr; }
+    }
+
+    .panel{ background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015)); border:1px solid rgba(255,255,255,.12); border-radius:16px; padding:16px }
+
+    .difficulty{ display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:10px; }
+    .difficulty button{
+      appearance:none; border:1px solid rgba(255,255,255,.12); background:#0b1327; color:var(--text);
+      padding:12px 14px; border-radius:14px; font-weight:600; cursor:pointer; transition: transform .08s ease, border .2s ease, background .2s ease;
+    }
+    .difficulty button:hover{ transform: translateY(-1px); border-color: rgba(255,255,255,.25) }
+    .difficulty button.active{ outline:2px solid var(--accent); border-color: transparent; background:linear-gradient(140deg, rgba(34,211,238,.18), rgba(167,139,250,.18)); }
+
+    .actions{ display:flex; gap:10px; flex-wrap:wrap }
+    .btn{ appearance:none; border:1px solid rgba(255,255,255,.12); background:#0b1327; color:var(--text);
+      padding:12px 16px; border-radius:14px; font-weight:700; cursor:pointer; transition: transform .08s ease, background .2s ease, border-color .2s ease; }
+    .btn:hover{ transform: translateY(-1px); border-color: rgba(255,255,255,.25) }
+    .btn.primary{ background:linear-gradient(140deg, rgba(34,211,238,.25), rgba(167,139,250,.25)); border-color:transparent }
+    .btn.alt{ background:linear-gradient(140deg, rgba(52,211,153,.22), rgba(34,211,238,.22)); border-color:transparent }
+    .btn.warn{ background:linear-gradient(140deg, rgba(251,113,133,.22), rgba(167,139,250,.18)); border-color:transparent }
+
+    .word-area{ margin:18px 0 8px; display:grid; place-items:center; border-radius:20px; padding:28px; background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015)); border:1px dashed rgba(255,255,255,.18); }
+    .label{ font-size:13px; color:var(--muted); letter-spacing:.2em; text-transform:uppercase }
+    #currentWord{ font-size: clamp(32px, 6.6vw, 76px); margin:6px 0 0; line-height:1.05; text-align:center; word-wrap: break-word }
+    .hint{ font-size:13px; color:var(--muted); margin-top:12px; text-align:center }
+    .footer{ margin-top:16px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:13px }
+    .kbd{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; border:1px solid rgba(255,255,255,.15); padding:2px 6px; border-radius:6px; }
+
+    /* Timer */
+    .timer-wrap{ display:flex; align-items:center; gap:16px; flex-wrap:wrap }
+    .time-face{ width:120px; height:120px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:24px; background:
+      radial-gradient(circle at 50% 50%, rgba(255,255,255,.06) 0 46%, transparent 47%),
+      conic-gradient(var(--accent) var(--p,0%), rgba(255,255,255,.08) 0);
+      border:1px solid rgba(255,255,255,.15);
+    }
+    .time-face > span{ background:rgba(0,0,0,.35); padding:.2em .45em; border-radius:.5em; }
+    .timer-controls{ display:flex; gap:10px; flex-wrap:wrap }
+    .timer-inputs{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:var(--muted) }
+    .timer-inputs input[type="number"]{ width:90px; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.14); background: #0b1327; color:var(--text) }
+    .chk{ display:flex; align-items:center; gap:8px; color:var(--muted); font-size:14px }
+
+    /* Teams */
+    .teams{ display:grid; gap:10px }
+    .team-row{ display:grid; grid-template-columns: 1fr auto auto auto; gap:8px; align-items:center; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:10px }
+    .team-row.active{ outline:2px solid var(--accent-3); }
+    .team-row input.name{ width:100%; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.14); background:#0b1327; color:var(--text); font-weight:700 }
+    .score{ font-size:22px; min-width:48px; text-align:center }
+
+    .header-slim{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px }
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <header>
+      <div>
+        <div class="tag">Party Game</div>
+        <h1>Mrak Family Pictionary</h1>
+      </div>
+      <div class="tag">4 Difficulty Levels · Timer · Teams</div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: Word + difficulty + actions -->
+      <section class="panel" aria-label="Word and Difficulty">
+        <div class="header-slim">
+          <div class="tag">Select Difficulty</div>
+          <div class="tag">Deck: <span id="deckStatus">–</span></div>
+        </div>
+        <div class="difficulty" role="tablist" aria-label="Difficulty">
+          <button class="active" role="tab" aria-selected="true" data-diff="easy">Easy</button>
+          <button role="tab" aria-selected="false" data-diff="medium">Medium</button>
+          <button role="tab" aria-selected="false" data-diff="hard">Hard</button>
+          <button role="tab" aria-selected="false" data-diff="expert">Expert</button>
+        </div>
+
+        <section class="word-area" aria-live="polite">
+          <div class="label">Current word</div>
+          <div id="currentWord">Click “Next word” or press Space</div>
+          <div class="hint">Shortcuts: <span class="kbd">1–4</span> = difficulty · <span class="kbd">Space</span> = next word · <span class="kbd">T</span> = start/pause timer</div>
+        </section>
+
+        <div class="actions">
+          <button id="nextBtn" class="btn primary" aria-label="Get next word (Space)">Next word ▷</button>
+          <button id="correctBtn" class="btn alt" aria-label="Mark correct and award point">Correct ✓</button>
+          <button id="resetDeckBtn" class="btn" aria-label="Reset deck for this difficulty">Reset deck ↻</button>
+          <button id="peekBtn" class="btn" aria-pressed="false" aria-label="Hide/Show word">Hide word 👀</button>
+          <button id="resetAllBtn" class="btn warn" aria-label="Reset all decks">Reset all ✦</button>
+        </div>
+      </section>
+
+      <!-- RIGHT: Timer + Teams -->
+      <section class="panel" aria-label="Timer and Teams">
+        <!-- Timer -->
+        <div class="header-slim"><div class="tag">Turn Timer</div></div>
+        <div class="timer-wrap" style="margin-bottom:12px">
+          <div class="time-face" id="timeFace"><span id="timeText">00:45</span></div>
+          <div>
+            <div class="timer-inputs" style="margin-bottom:10px">
+              <label>Seconds: <input id="secondsInput" type="number" min="5" step="5" value="45"/></label>
+              <button id="minus5" class="btn">−5s</button>
+              <button id="plus5" class="btn">+5s</button>
+              <label class="chk"><input id="autoStartChk" type="checkbox" checked/> Auto-start on Next word</label>
+              <label class="chk"><input id="autoTurnChk" type="checkbox"/> Next turn on timeout</label>
+            </div>
+            <div class="timer-controls">
+              <button id="startPauseBtn" class="btn primary">Start</button>
+              <button id="resetTimerBtn" class="btn">Reset</button>
+              <button id="beepBtn" class="btn">Test Beep 🔔</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Teams -->
+        <div class="header-slim"><div class="tag">Teams & Scores</div><button id="addTeamBtn" class="btn">Add Team +</button></div>
+        <div class="teams" id="teams"></div>
+        <div class="actions" style="margin-top:10px">
+          <button id="nextTurnBtn" class="btn alt">Next Turn ➜</button>
+          <div class="tag">Active: <span id="activeTeamLabel">–</span></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="footer">
+      <div>Made with ♥ for the Mrak family</div>
+      <div class="hint">Pro tip: use a second screen to show only the word while the host uses the controls.</div>
+    </div>
+  </main>
+
+  <script>
+    // -------------------- WORD LISTS --------------------
+    const WORDS = {
+      easy: [
+        "apple","car","house","dog","cat","tree","sun","moon","star","ball",
+        "fish","cake","chair","book","phone","shoe","pizza","smile","ice cream","train",
+        "bed","hat","boat","bird","flower","banana","cookie","rain","key","cloud",
+        "cup","door","hand","leaf","mountain","river","snowman","robot","rocket","kite"
+      ],
+      medium: [
+        "camera","guitar","airplane","bicycle","backpack","castle","dragon","ladder","helmet","cowboy",
+        "tornado","volcano","statue","beach","campfire","mailbox","bridge","farm","sword","treasure",
+        "mermaid","monster","submarine","parachute","unicorn","microphone","dinosaur","pancakes","pirate","spaceship",
+        "lighthouse","skyscraper","scarecrow","waterfall","helicopter","zebra","kangaroo","compass","snowboard","library"
+      ],
+      hard: [
+        "democracy","gravity","mirage","camouflage","constellation","adrenaline","conductor","blueprint","quarantine","satellite",
+        "echo","illusion","paradox","refraction","architecture","metaphor","harmony","conspiracy","pharaoh","nanotechnology",
+        "photosynthesis","prototype","avalanche","bioluminescence","revolution","hibernate","algorithm","labyrinth","monument","time travel",
+        "deforestation","evolution","magnetism","antidote","radiation","ecosystem","renaissance","global warming","mythology","longitude"
+      ],
+      expert: [
+        "Schrödinger","photosynthesis cycle","event horizon","Rorschach test","parliamentary procedure","Occam's razor","retroreflector","Fourier transform","Vanishing point","Pareto principle",
+        "Wabi-sabi","Pavlovian conditioning","butterfly effect","Pangea","Möbius strip","quasar","zeitgeist","heuristic bias","cryptography","coriolis effect",
+        "metamorphosis","antimatter","synesthesia","aperture priority","frictionless surface","supply and demand","Occipital lobe","Bernoulli's principle","quantum leap","golden ratio"
+      ]
+    };
+
+    // -------------------- STATE --------------------
+    const state = {
+      activeDiff: 'easy',
+      decks: {},
+      peekHidden: false,
+      teams: [ { name: 'Team 1', score: 0 }, { name: 'Team 2', score: 0 } ],
+      activeTeam: 0,
+      timer: { duration: 45, remaining: 45, ticking: false, intervalId: null, startedAt: null }
+    };
+
+    // -------------------- DOM --------------------
+    const wordEl = document.getElementById('currentWord');
+    const deckStatusEl = document.getElementById('deckStatus');
+    const diffButtons = Array.from(document.querySelectorAll('.difficulty button'));
+
+    const nextBtn = document.getElementById('nextBtn');
+    const correctBtn = document.getElementById('correctBtn');
+    const resetDeckBtn = document.getElementById('resetDeckBtn');
+    const resetAllBtn = document.getElementById('resetAllBtn');
+    const peekBtn = document.getElementById('peekBtn');
+
+    // Timer
+    const secondsInput = document.getElementById('secondsInput');
+    const minus5 = document.getElementById('minus5');
+    const plus5 = document.getElementById('plus5');
+    const autoStartChk = document.getElementById('autoStartChk');
+    const autoTurnChk = document.getElementById('autoTurnChk');
+    const startPauseBtn = document.getElementById('startPauseBtn');
+    const resetTimerBtn = document.getElementById('resetTimerBtn');
+    const beepBtn = document.getElementById('beepBtn');
+    const timeText = document.getElementById('timeText');
+    const timeFace = document.getElementById('timeFace');
+
+    // Teams
+    const teamsEl = document.getElementById('teams');
+    const addTeamBtn = document.getElementById('addTeamBtn');
+    const nextTurnBtn = document.getElementById('nextTurnBtn');
+    const activeTeamLabel = document.getElementById('activeTeamLabel');
+
+    // -------------------- DECKS --------------------
+    function makeDeck(list){
+      const arr = [...list];
+      for(let i=arr.length-1; i>0; i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [arr[i],arr[j]]=[arr[j],arr[i]];
+      }
+      return { cards: arr, index: -1 };
+    }
+    function ensureDeck(diff){
+      if(!state.decks[diff]) state.decks[diff]=makeDeck(WORDS[diff]);
+      return state.decks[diff];
+    }
+
+    function setDifficulty(diff){
+      state.activeDiff = diff;
+      diffButtons.forEach(b=>{
+        const isActive = b.dataset.diff===diff;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+      });
+      updateDeckStatus();
+    }
+
+    function nextWord(){
+      const deck = ensureDeck(state.activeDiff);
+      if(deck.index+1 >= deck.cards.length){
+        wordEl.textContent = 'Deck finished! Click Reset deck to reshuffle.';
+        updateDeckStatus();
+        return;
+      }
+      deck.index++;
+      wordEl.textContent = deck.cards[deck.index];
+      wordEl.style.filter = state.peekHidden ? 'blur(12px)' : 'none';
+      updateDeckStatus();
+      if(autoStartChk.checked) startTimer(true);
+    }
+
+    function updateDeckStatus(){
+      const deck = ensureDeck(state.activeDiff);
+      const total = deck.cards.length;
+      const shown = Math.max(0, deck.index+1);
+      deckStatusEl.textContent = `${state.activeDiff.toUpperCase()} · ${shown}/${total} shown`;
+    }
+
+    function resetDeck(diff){
+      state.decks[diff] = makeDeck(WORDS[diff]);
+      updateDeckStatus();
+      wordEl.textContent = 'Deck reshuffled. Press Space or click Next word.';
+    }
+    function resetAll(){ state.decks = {}; setDifficulty(state.activeDiff); wordEl.textContent = 'All decks reset. Press Space or click Next word.'; }
+
+    // -------------------- PEEK --------------------
+    function togglePeek(){
+      state.peekHidden = !state.peekHidden;
+      wordEl.style.filter = state.peekHidden ? 'blur(12px)' : 'none';
+      peekBtn.setAttribute('aria-pressed', String(state.peekHidden));
+      peekBtn.textContent = state.peekHidden ? 'Show word 👁️' : 'Hide word 👀';
+    }
+
+    // -------------------- TIMER --------------------
+    function fmt(seconds){
+      const m = Math.floor(seconds/60).toString().padStart(2,'0');
+      const s = Math.floor(seconds%60).toString().padStart(2,'0');
+      return `${m}:${s}`;
+    }
+    function drawFace(){
+      const p = Math.max(0, Math.min(1, state.timer.remaining / state.timer.duration));
+      const deg = 360*p;
+      timeFace.style.setProperty('--p', `${deg}deg`);
+      timeText.textContent = fmt(state.timer.remaining);
+    }
+    function setDuration(sec){
+      sec = Math.max(5, Math.floor(sec));
+      state.timer.duration = sec;
+      state.timer.remaining = sec;
+      secondsInput.value = sec;
+      drawFace();
+    }
+    function tick(){
+      state.timer.remaining -= 1;
+      if(state.timer.remaining <= 0){
+        state.timer.remaining = 0;
+        stopTimer();
+        beep();
+        if(autoTurnChk.checked) nextTurn();
+      }
+      drawFace();
+    }
+    function startTimer(resetIfFresh=false){
+      if(resetIfFresh && state.timer.remaining === state.timer.duration) {}
+      if(state.timer.ticking) { // pause
+        stopTimer();
+        return;
+      }
+      if(state.timer.remaining<=0) state.timer.remaining = state.timer.duration;
+      state.timer.ticking = true;
+      startPauseBtn.textContent = 'Pause';
+      state.timer.intervalId = setInterval(tick, 1000);
+    }
+    function stopTimer(){
+      state.timer.ticking = false;
+      startPauseBtn.textContent = 'Start';
+      if(state.timer.intervalId) clearInterval(state.timer.intervalId);
+      state.timer.intervalId = null;
+    }
+    function resetTimer(){ stopTimer(); state.timer.remaining = state.timer.duration; drawFace(); }
+    function beep(){
+      // Simple beep via WebAudio (no external files)
+      try{
+        const ctx = new (window.AudioContext||window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(880, ctx.currentTime);
+        g.gain.setValueAtTime(0.001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime+0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.6);
+        o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime+0.65);
+      }catch(e){ /* noop */ }
+    }
+
+    // -------------------- TEAMS --------------------
+    function renderTeams(){
+      teamsEl.innerHTML = '';
+      state.teams.forEach((t, i)=>{
+        const row = document.createElement('div');
+        row.className = 'team-row'+(i===state.activeTeam?' active':'');
+        row.innerHTML = `
+          <input class="name" value="${t.name}" aria-label="Team name"/>
+          <div class="score" aria-label="Score">${t.score}</div>
+          <div class="actions">
+            <button class="btn" data-act="minus">−1</button>
+            <button class="btn alt" data-act="plus">+1</button>
+          </div>
+          <div class="actions">
+            <button class="btn" data-act="setActive">Make Active</button>
+            <button class="btn warn" data-act="remove">Remove</button>
+          </div>`;
+        // Handlers
+        row.querySelector('input.name').addEventListener('input', (e)=>{ t.name = e.target.value; updateActiveLabel(); });
+        row.querySelector('[data-act="minus"]').addEventListener('click', ()=>{ t.score = Math.max(0, t.score-1); renderTeams(); });
+        row.querySelector('[data-act="plus"]').addEventListener('click', ()=>{ t.score += 1; renderTeams(); });
+        row.querySelector('[data-act="setActive"]').addEventListener('click', ()=>{ state.activeTeam = i; renderTeams(); });
+        row.querySelector('[data-act="remove"]').addEventListener('click', ()=>{ if(state.teams.length>1){ state.teams.splice(i,1); if(state.activeTeam>=state.teams.length) state.activeTeam=0; renderTeams(); }});
+        teamsEl.appendChild(row);
+      });
+      updateActiveLabel();
+    }
+    function addTeam(){
+      const n = state.teams.length+1;
+      state.teams.push({ name: 'Team '+n, score: 0 });
+      renderTeams();
+    }
+    function nextTurn(){
+      state.activeTeam = (state.activeTeam + 1) % state.teams.length;
+      renderTeams();
+      resetTimer();
+    }
+    function awardPointAndNext(){
+      if(state.teams.length){ state.teams[state.activeTeam].score += 1; }
+      renderTeams();
+      nextWord();
+    }
+    function updateActiveLabel(){
+      activeTeamLabel.textContent = state.teams[state.activeTeam]?.name || '–';
+    }
+
+    // -------------------- EVENTS --------------------
+    diffButtons.forEach(btn=>btn.addEventListener('click', ()=> setDifficulty(btn.dataset.diff)));
+    nextBtn.addEventListener('click', nextWord);
+    correctBtn.addEventListener('click', awardPointAndNext);
+    resetDeckBtn.addEventListener('click', ()=> resetDeck(state.activeDiff));
+    resetAllBtn.addEventListener('click', resetAll);
+    peekBtn.addEventListener('click', togglePeek);
+
+    // Timer wiring
+    startPauseBtn.addEventListener('click', ()=> startTimer());
+    resetTimerBtn.addEventListener('click', resetTimer);
+    secondsInput.addEventListener('change', ()=> setDuration(Number(secondsInput.value||45)));
+    minus5.addEventListener('click', ()=> setDuration(state.timer.duration - 5));
+    plus5.addEventListener('click', ()=> setDuration(state.timer.duration + 5));
+    beepBtn.addEventListener('click', beep);
+
+    // Teams wiring
+    addTeamBtn.addEventListener('click', addTeam);
+    nextTurnBtn.addEventListener('click', nextTurn);
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e)=>{
+      if(e.code==='Space'){ e.preventDefault(); nextWord(); }
+      if(e.key==='1') setDifficulty('easy');
+      if(e.key==='2') setDifficulty('medium');
+      if(e.key==='3') setDifficulty('hard');
+      if(e.key==='4') setDifficulty('expert');
+      if(e.key.toLowerCase()==='t'){ e.preventDefault(); startTimer(); }
+      if(e.key.toLowerCase()==='c'){ e.preventDefault(); awardPointAndNext(); }
+      if(e.key.toLowerCase()==='n'){ e.preventDefault(); nextTurn(); }
+    });
+
+    // -------------------- INIT --------------------
+    setDifficulty('easy');
+    setDuration(state.timer.duration);
+    renderTeams();
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mrak Family Pictionary</title>
+  <style>
+    :root{
+      --bg:#0f172a;       /* slate-900 */
+      --panel:#111827;    /* gray-900 */
+      --muted:#94a3b8;    /* slate-400 */
+      --text:#e5e7eb;     /* gray-200 */
+      --accent:#22d3ee;   /* cyan-400 */
+      --accent-2:#a78bfa; /* violet-400 */
+      --accent-3:#34d399; /* emerald-400 */
+      --danger:#fb7185;   /* rose-400 */
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;
+      background: radial-gradient(1200px 800px at 10% 10%, #0b1225 0%, var(--bg) 60%),
+                  radial-gradient(800px 800px at 90% 20%, #121635 0%, #0b1022 40%, var(--bg) 70%);
+      color:var(--text); min-height:100svh; display:grid; place-items:center; padding:24px;
+    }
+    .card{
+      width:min(1100px, 100%); background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border:1px solid rgba(255,255,255,0.08); border-radius:24px; padding:22px; box-shadow:0 20px 60px rgba(0,0,0,.35);
+      backdrop-filter: blur(8px);
+    }
+    header{ display:flex; align-items:center; gap:12px; justify-content:space-between; flex-wrap:wrap; margin-bottom:8px; }
+    h1{font-size:clamp(22px, 3vw, 34px); margin:0; letter-spacing:.3px}
+    .tag{font-size:12px; letter-spacing:.35em; color:var(--muted); text-transform:uppercase}
+
+    .grid{
+      display:grid; gap:16px; margin-top:12px;
+      grid-template-columns: 1fr; 
+    }
+    @media (min-width:980px){ 
+      .grid{ grid-template-columns: 1.2fr 1fr; }
+    }
+
+    .panel{ background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015)); border:1px solid rgba(255,255,255,.12); border-radius:16px; padding:16px }
+
+    .difficulty{ display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:10px; }
+    .difficulty button{
+      appearance:none; border:1px solid rgba(255,255,255,.12); background:#0b1327; color:var(--text);
+      padding:12px 14px; border-radius:14px; font-weight:600; cursor:pointer; transition: transform .08s ease, border .2s ease, background .2s ease;
+    }
+    .difficulty button:hover{ transform: translateY(-1px); border-color: rgba(255,255,255,.25) }
+    .difficulty button.active{ outline:2px solid var(--accent); border-color: transparent; background:linear-gradient(140deg, rgba(34,211,238,.18), rgba(167,139,250,.18)); }
+
+    .actions{ display:flex; gap:10px; flex-wrap:wrap }
+    .btn{ appearance:none; border:1px solid rgba(255,255,255,.12); background:#0b1327; color:var(--text);
+      padding:12px 16px; border-radius:14px; font-weight:700; cursor:pointer; transition: transform .08s ease, background .2s ease, border-color .2s ease; }
+    .btn:hover{ transform: translateY(-1px); border-color: rgba(255,255,255,.25) }
+    .btn.primary{ background:linear-gradient(140deg, rgba(34,211,238,.25), rgba(167,139,250,.25)); border-color:transparent }
+    .btn.alt{ background:linear-gradient(140deg, rgba(52,211,153,.22), rgba(34,211,238,.22)); border-color:transparent }
+    .btn.warn{ background:linear-gradient(140deg, rgba(251,113,133,.22), rgba(167,139,250,.18)); border-color:transparent }
+
+    .word-area{ margin:18px 0 8px; display:grid; place-items:center; border-radius:20px; padding:28px; background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015)); border:1px dashed rgba(255,255,255,.18); }
+    .label{ font-size:13px; color:var(--muted); letter-spacing:.2em; text-transform:uppercase }
+    #currentWord{ font-size: clamp(32px, 6.6vw, 76px); margin:6px 0 0; line-height:1.05; text-align:center; word-wrap: break-word }
+    .hint{ font-size:13px; color:var(--muted); margin-top:12px; text-align:center }
+    .footer{ margin-top:16px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:13px }
+    .kbd{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; border:1px solid rgba(255,255,255,.15); padding:2px 6px; border-radius:6px; }
+
+    /* Timer */
+    .timer-wrap{ display:flex; align-items:center; gap:16px; flex-wrap:wrap }
+    .time-face{ width:120px; height:120px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:24px; background:
+      radial-gradient(circle at 50% 50%, rgba(255,255,255,.06) 0 46%, transparent 47%),
+      conic-gradient(var(--accent) var(--p,0%), rgba(255,255,255,.08) 0);
+      border:1px solid rgba(255,255,255,.15);
+    }
+    .time-face > span{ background:rgba(0,0,0,.35); padding:.2em .45em; border-radius:.5em; }
+    .timer-controls{ display:flex; gap:10px; flex-wrap:wrap }
+    .timer-inputs{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:var(--muted) }
+    .timer-inputs input[type="number"]{ width:90px; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.14); background: #0b1327; color:var(--text) }
+    .chk{ display:flex; align-items:center; gap:8px; color:var(--muted); font-size:14px }
+
+    /* Teams */
+    .teams{ display:grid; gap:10px }
+    .team-row{ display:grid; grid-template-columns: 1fr auto auto auto; gap:8px; align-items:center; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:10px }
+    .team-row.active{ outline:2px solid var(--accent-3); }
+    .team-row input.name{ width:100%; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.14); background:#0b1327; color:var(--text); font-weight:700 }
+    .score{ font-size:22px; min-width:48px; text-align:center }
+
+    .header-slim{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px }
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <header>
+      <div>
+        <div class="tag">Party Game</div>
+        <h1>Mrak Family Pictionary</h1>
+      </div>
+      <div class="tag">4 Difficulty Levels · Timer · Teams</div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: Word + difficulty + actions -->
+      <section class="panel" aria-label="Word and Difficulty">
+        <div class="header-slim">
+          <div class="tag">Select Difficulty</div>
+          <div class="tag">Deck: <span id="deckStatus">–</span></div>
+        </div>
+        <div class="difficulty" role="tablist" aria-label="Difficulty">
+          <button class="active" role="tab" aria-selected="true" data-diff="easy">Easy</button>
+          <button role="tab" aria-selected="false" data-diff="medium">Medium</button>
+          <button role="tab" aria-selected="false" data-diff="hard">Hard</button>
+          <button role="tab" aria-selected="false" data-diff="expert">Expert</button>
+        </div>
+
+        <section class="word-area" aria-live="polite">
+          <div class="label">Current word</div>
+          <div id="currentWord">Click “Next word” or press Space</div>
+          <div class="hint">Shortcuts: <span class="kbd">1–4</span> = difficulty · <span class="kbd">Space</span> = next word · <span class="kbd">T</span> = start/pause timer</div>
+        </section>
+
+        <div class="actions">
+          <button id="nextBtn" class="btn primary" aria-label="Get next word (Space)">Next word ▷</button>
+          <button id="correctBtn" class="btn alt" aria-label="Mark correct and award point">Correct ✓</button>
+          <button id="resetDeckBtn" class="btn" aria-label="Reset deck for this difficulty">Reset deck ↻</button>
+          <button id="peekBtn" class="btn" aria-pressed="false" aria-label="Hide/Show word">Hide word 👀</button>
+          <button id="resetAllBtn" class="btn warn" aria-label="Reset all decks">Reset all ✦</button>
+        </div>
+      </section>
+
+      <!-- RIGHT: Timer + Teams -->
+      <section class="panel" aria-label="Timer and Teams">
+        <!-- Timer -->
+        <div class="header-slim"><div class="tag">Turn Timer</div></div>
+        <div class="timer-wrap" style="margin-bottom:12px">
+          <div class="time-face" id="timeFace"><span id="timeText">00:45</span></div>
+          <div>
+            <div class="timer-inputs" style="margin-bottom:10px">
+              <label>Seconds: <input id="secondsInput" type="number" min="5" step="5" value="45"/></label>
+              <button id="minus5" class="btn">−5s</button>
+              <button id="plus5" class="btn">+5s</button>
+              <label class="chk"><input id="autoStartChk" type="checkbox" checked/> Auto-start on Next word</label>
+              <label class="chk"><input id="autoTurnChk" type="checkbox"/> Next turn on timeout</label>
+            </div>
+            <div class="timer-controls">
+              <button id="startPauseBtn" class="btn primary">Start</button>
+              <button id="resetTimerBtn" class="btn">Reset</button>
+              <button id="beepBtn" class="btn">Test Beep 🔔</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Teams -->
+        <div class="header-slim"><div class="tag">Teams & Scores</div><button id="addTeamBtn" class="btn">Add Team +</button></div>
+        <div class="teams" id="teams"></div>
+        <div class="actions" style="margin-top:10px">
+          <button id="nextTurnBtn" class="btn alt">Next Turn ➜</button>
+          <div class="tag">Active: <span id="activeTeamLabel">–</span></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="footer">
+      <div>Made with ♥ for the Mrak family</div>
+      <div class="hint">Pro tip: use a second screen to show only the word while the host uses the controls.</div>
+    </div>
+  </main>
+
+  <script>
+    // -------------------- WORD LISTS --------------------
+    const WORDS = {
+      easy: [
+        "apple","car","house","dog","cat","tree","sun","moon","star","ball",
+        "fish","cake","chair","book","phone","shoe","pizza","smile","ice cream","train",
+        "bed","hat","boat","bird","flower","banana","cookie","rain","key","cloud",
+        "cup","door","hand","leaf","mountain","river","snowman","robot","rocket","kite"
+      ],
+      medium: [
+        "camera","guitar","airplane","bicycle","backpack","castle","dragon","ladder","helmet","cowboy",
+        "tornado","volcano","statue","beach","campfire","mailbox","bridge","farm","sword","treasure",
+        "mermaid","monster","submarine","parachute","unicorn","microphone","dinosaur","pancakes","pirate","spaceship",
+        "lighthouse","skyscraper","scarecrow","waterfall","helicopter","zebra","kangaroo","compass","snowboard","library"
+      ],
+      hard: [
+        "democracy","gravity","mirage","camouflage","constellation","adrenaline","conductor","blueprint","quarantine","satellite",
+        "echo","illusion","paradox","refraction","architecture","metaphor","harmony","conspiracy","pharaoh","nanotechnology",
+        "photosynthesis","prototype","avalanche","bioluminescence","revolution","hibernate","algorithm","labyrinth","monument","time travel",
+        "deforestation","evolution","magnetism","antidote","radiation","ecosystem","renaissance","global warming","mythology","longitude"
+      ],
+      expert: [
+        "Schrödinger","photosynthesis cycle","event horizon","Rorschach test","parliamentary procedure","Occam's razor","retroreflector","Fourier transform","Vanishing point","Pareto principle",
+        "Wabi-sabi","Pavlovian conditioning","butterfly effect","Pangea","Möbius strip","quasar","zeitgeist","heuristic bias","cryptography","coriolis effect",
+        "metamorphosis","antimatter","synesthesia","aperture priority","frictionless surface","supply and demand","Occipital lobe","Bernoulli's principle","quantum leap","golden ratio"
+      ]
+    };
+
+    // -------------------- STATE --------------------
+    const state = {
+      activeDiff: 'easy',
+      decks: {},
+      peekHidden: false,
+      teams: [ { name: 'Team 1', score: 0 }, { name: 'Team 2', score: 0 } ],
+      activeTeam: 0,
+      timer: { duration: 45, remaining: 45, ticking: false, intervalId: null, startedAt: null }
+    };
+
+    // -------------------- DOM --------------------
+    const wordEl = document.getElementById('currentWord');
+    const deckStatusEl = document.getElementById('deckStatus');
+    const diffButtons = Array.from(document.querySelectorAll('.difficulty button'));
+
+    const nextBtn = document.getElementById('nextBtn');
+    const correctBtn = document.getElementById('correctBtn');
+    const resetDeckBtn = document.getElementById('resetDeckBtn');
+    const resetAllBtn = document.getElementById('resetAllBtn');
+    const peekBtn = document.getElementById('peekBtn');
+
+    // Timer
+    const secondsInput = document.getElementById('secondsInput');
+    const minus5 = document.getElementById('minus5');
+    const plus5 = document.getElementById('plus5');
+    const autoStartChk = document.getElementById('autoStartChk');
+    const autoTurnChk = document.getElementById('autoTurnChk');
+    const startPauseBtn = document.getElementById('startPauseBtn');
+    const resetTimerBtn = document.getElementById('resetTimerBtn');
+    const beepBtn = document.getElementById('beepBtn');
+    const timeText = document.getElementById('timeText');
+    const timeFace = document.getElementById('timeFace');
+
+    // Teams
+    const teamsEl = document.getElementById('teams');
+    const addTeamBtn = document.getElementById('addTeamBtn');
+    const nextTurnBtn = document.getElementById('nextTurnBtn');
+    const activeTeamLabel = document.getElementById('activeTeamLabel');
+
+    // -------------------- DECKS --------------------
+    function makeDeck(list){
+      const arr = [...list];
+      for(let i=arr.length-1; i>0; i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [arr[i],arr[j]]=[arr[j],arr[i]];
+      }
+      return { cards: arr, index: -1 };
+    }
+    function ensureDeck(diff){
+      if(!state.decks[diff]) state.decks[diff]=makeDeck(WORDS[diff]);
+      return state.decks[diff];
+    }
+
+    function setDifficulty(diff){
+      state.activeDiff = diff;
+      diffButtons.forEach(b=>{
+        const isActive = b.dataset.diff===diff;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+      });
+      updateDeckStatus();
+    }
+
+    function nextWord(){
+      const deck = ensureDeck(state.activeDiff);
+      if(deck.index+1 >= deck.cards.length){
+        wordEl.textContent = 'Deck finished! Click Reset deck to reshuffle.';
+        updateDeckStatus();
+        return;
+      }
+      deck.index++;
+      wordEl.textContent = deck.cards[deck.index];
+      wordEl.style.filter = state.peekHidden ? 'blur(12px)' : 'none';
+      updateDeckStatus();
+      if(autoStartChk.checked) startTimer(true);
+    }
+
+    function updateDeckStatus(){
+      const deck = ensureDeck(state.activeDiff);
+      const total = deck.cards.length;
+      const shown = Math.max(0, deck.index+1);
+      deckStatusEl.textContent = `${state.activeDiff.toUpperCase()} · ${shown}/${total} shown`;
+    }
+
+    function resetDeck(diff){
+      state.decks[diff] = makeDeck(WORDS[diff]);
+      updateDeckStatus();
+      wordEl.textContent = 'Deck reshuffled. Press Space or click Next word.';
+    }
+    function resetAll(){ state.decks = {}; setDifficulty(state.activeDiff); wordEl.textContent = 'All decks reset. Press Space or click Next word.'; }
+
+    // -------------------- PEEK --------------------
+    function togglePeek(){
+      state.peekHidden = !state.peekHidden;
+      wordEl.style.filter = state.peekHidden ? 'blur(12px)' : 'none';
+      peekBtn.setAttribute('aria-pressed', String(state.peekHidden));
+      peekBtn.textContent = state.peekHidden ? 'Show word 👁️' : 'Hide word 👀';
+    }
+
+    // -------------------- TIMER --------------------
+    function fmt(seconds){
+      const m = Math.floor(seconds/60).toString().padStart(2,'0');
+      const s = Math.floor(seconds%60).toString().padStart(2,'0');
+      return `${m}:${s}`;
+    }
+    function drawFace(){
+      const p = Math.max(0, Math.min(1, state.timer.remaining / state.timer.duration));
+      const deg = 360*p;
+      timeFace.style.setProperty('--p', `${deg}deg`);
+      timeText.textContent = fmt(state.timer.remaining);
+    }
+    function setDuration(sec){
+      sec = Math.max(5, Math.floor(sec));
+      state.timer.duration = sec;
+      state.timer.remaining = sec;
+      secondsInput.value = sec;
+      drawFace();
+    }
+    function tick(){
+      state.timer.remaining -= 1;
+      if(state.timer.remaining <= 0){
+        state.timer.remaining = 0;
+        stopTimer();
+        beep();
+        if(autoTurnChk.checked) nextTurn();
+      }
+      drawFace();
+    }
+    function startTimer(resetIfFresh=false){
+      if(resetIfFresh && state.timer.remaining === state.timer.duration) {}
+      if(state.timer.ticking) { // pause
+        stopTimer();
+        return;
+      }
+      if(state.timer.remaining<=0) state.timer.remaining = state.timer.duration;
+      state.timer.ticking = true;
+      startPauseBtn.textContent = 'Pause';
+      state.timer.intervalId = setInterval(tick, 1000);
+    }
+    function stopTimer(){
+      state.timer.ticking = false;
+      startPauseBtn.textContent = 'Start';
+      if(state.timer.intervalId) clearInterval(state.timer.intervalId);
+      state.timer.intervalId = null;
+    }
+    function resetTimer(){ stopTimer(); state.timer.remaining = state.timer.duration; drawFace(); }
+    function beep(){
+      // Simple beep via WebAudio (no external files)
+      try{
+        const ctx = new (window.AudioContext||window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(880, ctx.currentTime);
+        g.gain.setValueAtTime(0.001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime+0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.6);
+        o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime+0.65);
+      }catch(e){ /* noop */ }
+    }
+
+    // -------------------- TEAMS --------------------
+    function renderTeams(){
+      teamsEl.innerHTML = '';
+      state.teams.forEach((t, i)=>{
+        const row = document.createElement('div');
+        row.className = 'team-row'+(i===state.activeTeam?' active':'');
+        row.innerHTML = `
+          <input class="name" value="${t.name}" aria-label="Team name"/>
+          <div class="score" aria-label="Score">${t.score}</div>
+          <div class="actions">
+            <button class="btn" data-act="minus">−1</button>
+            <button class="btn alt" data-act="plus">+1</button>
+          </div>
+          <div class="actions">
+            <button class="btn" data-act="setActive">Make Active</button>
+            <button class="btn warn" data-act="remove">Remove</button>
+          </div>`;
+        // Handlers
+        row.querySelector('input.name').addEventListener('input', (e)=>{ t.name = e.target.value; updateActiveLabel(); });
+        row.querySelector('[data-act="minus"]').addEventListener('click', ()=>{ t.score = Math.max(0, t.score-1); renderTeams(); });
+        row.querySelector('[data-act="plus"]').addEventListener('click', ()=>{ t.score += 1; renderTeams(); });
+        row.querySelector('[data-act="setActive"]').addEventListener('click', ()=>{ state.activeTeam = i; renderTeams(); });
+        row.querySelector('[data-act="remove"]').addEventListener('click', ()=>{ if(state.teams.length>1){ state.teams.splice(i,1); if(state.activeTeam>=state.teams.length) state.activeTeam=0; renderTeams(); }});
+        teamsEl.appendChild(row);
+      });
+      updateActiveLabel();
+    }
+    function addTeam(){
+      const n = state.teams.length+1;
+      state.teams.push({ name: 'Team '+n, score: 0 });
+      renderTeams();
+    }
+    function nextTurn(){
+      state.activeTeam = (state.activeTeam + 1) % state.teams.length;
+      renderTeams();
+      resetTimer();
+    }
+    function awardPointAndNext(){
+      if(state.teams.length){ state.teams[state.activeTeam].score += 1; }
+      renderTeams();
+      nextWord();
+    }
+    function updateActiveLabel(){
+      activeTeamLabel.textContent = state.teams[state.activeTeam]?.name || '–';
+    }
+
+    // -------------------- EVENTS --------------------
+    diffButtons.forEach(btn=>btn.addEventListener('click', ()=> setDifficulty(btn.dataset.diff)));
+    nextBtn.addEventListener('click', nextWord);
+    correctBtn.addEventListener('click', awardPointAndNext);
+    resetDeckBtn.addEventListener('click', ()=> resetDeck(state.activeDiff));
+    resetAllBtn.addEventListener('click', resetAll);
+    peekBtn.addEventListener('click', togglePeek);
+
+    // Timer wiring
+    startPauseBtn.addEventListener('click', ()=> startTimer());
+    resetTimerBtn.addEventListener('click', resetTimer);
+    secondsInput.addEventListener('change', ()=> setDuration(Number(secondsInput.value||45)));
+    minus5.addEventListener('click', ()=> setDuration(state.timer.duration - 5));
+    plus5.addEventListener('click', ()=> setDuration(state.timer.duration + 5));
+    beepBtn.addEventListener('click', beep);
+
+    // Teams wiring
+    addTeamBtn.addEventListener('click', addTeam);
+    nextTurnBtn.addEventListener('click', nextTurn);
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e)=>{
+      if(e.code==='Space'){ e.preventDefault(); nextWord(); }
+      if(e.key==='1') setDifficulty('easy');
+      if(e.key==='2') setDifficulty('medium');
+      if(e.key==='3') setDifficulty('hard');
+      if(e.key==='4') setDifficulty('expert');
+      if(e.key.toLowerCase()==='t'){ e.preventDefault(); startTimer(); }
+      if(e.key.toLowerCase()==='c'){ e.preventDefault(); awardPointAndNext(); }
+      if(e.key.toLowerCase()==='n'){ e.preventDefault(); nextTurn(); }
+    });
+
+    // -------------------- INIT --------------------
+    setDifficulty('easy');
+    setDuration(state.timer.duration);
+    renderTeams();
+  </script>
+</body>
+</html>
